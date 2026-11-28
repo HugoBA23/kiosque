@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiosque vidéo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+/* VOICE: calme, sélectif, un kiosque plutôt qu'un fil infini
+   IDEA: une planche d'atlas — chaque vidéo est une fiche rangée par rubrique
+   PICTURE: la grille de vidéos elle-même, sous un titre modeste
+   COLOUR and TYPE: bleu profond, ciel, rose signal ; Hanken Grotesk
+   LAYOUT: bandeau titre + filtres, grille, puis compte en bas */
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f52;--line:#1d4570;--ink:#f4f8fc;--mute:#9fb6cc;--sky:#8fd3ff;--pink:#ff5c8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:12px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.chip{font:inherit;font-size:15px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--sky);color:#0a2540;border-color:var(--sky);font-weight:500}
+.chip:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+input,select{font:inherit;font-size:16px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+input[type=search]{flex:1 1 220px}
+label.tg{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:15px;cursor:pointer}
+label.tg input{min-height:auto;width:18px;height:18px;accent-color:var(--pink)}
+.btn{font:inherit;font-size:15px;font-weight:500;border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;background:var(--pink);color:#fff;text-decoration:none;display:inline-flex;align-items:center}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.status{color:var(--mute);font-size:14px;margin-top:10px;min-height:22px}
+.status.err{color:var(--pink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:22px 18px}
+.card{display:flex;flex-direction:column;gap:8px}
+.card.seen{opacity:.45}
+.thumb{position:relative;display:block;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--bg2)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.dur{position:absolute;right:6px;bottom:6px;background:rgba(5,20,36,.85);color:#fff;font-size:13px;padding:1px 6px;border-radius:5px;white-space:nowrap}
+.cat{position:absolute;left:6px;top:6px;background:var(--sky);color:#0a2540;font-size:13px;font-weight:500;padding:1px 8px;border-radius:5px}
+.card h3{font-size:16px;line-height:1.3;margin:0;font-weight:500}
+.card h3 a{color:var(--ink);text-decoration:none}
+.card h3 a:hover{text-decoration:underline}
+.meta{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:14px}
+.meta button{font:inherit;font-size:13px;background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;padding:2px 8px;cursor:pointer;white-space:nowrap}
+.empty{grid-column:1/-1;border:1px dashed var(--line);border-radius:14px;padding:40px 24px;color:var(--mute);text-align:center}
+.empty .btn{margin-top:14px}
+footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+footer button{font:inherit;font-size:14px;background:none;border:0;color:var(--sky);cursor:pointer;padding:0;text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){.thumb img{transition:transform .25s ease}.thumb:hover img{transform:scale(1.03)}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Kiosque vidéo</h1>
+      <p class="sub">Les dernières vidéos de tes chaînes choisies. Pas d'algorithme, pas de Shorts.</p>
+    </div>
+    <a class="btn ghost" id="editList" href="#" target="_blank" rel="noopener">Modifier ma liste</a>
+  </div>
+  <div class="bar" id="cats" role="group" aria-label="Rubriques"></div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Chercher un titre ou une chaîne" aria-label="Recherche">
+    <select id="period" aria-label="Période">
+      <option value="7">7 derniers jours</option>
+      <option value="30" selected>30 derniers jours</option>
+      <option value="0">Tout</option>
+    </select>
+    <label class="tg"><input type="checkbox" id="unseen"> Non vues seulement</label>
+    <label class="tg"><input type="checkbox" id="short"> Inclure les vidéos de moins de 4 min</label>
+    <button class="btn ghost" id="refresh">Actualiser</button>
+  </div>
+  <div class="status" id="status" aria-live="polite"></div>
+</div></header>
+
+<main class="band" style="padding-top:8px"><div class="wrap">
+  <div class="grid" id="grid"></div>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  <span id="who">Non connecté.</span>
+  <span>La liste des chaînes vient de ta feuille Google privée ; elle n'est pas stockée sur cette page.</span>
+  <button id="logout" hidden>Se déconnecter</button>
+</div></footer>
+
+<script>
+{
+// Identifiants publics par nature : ils ne donnent accès à rien sans ta connexion Google.
+const CLIENT_ID="218891156186-39ktfljibrhsi3c3pnlep3irq8t3nqc7.apps.googleusercontent.com";
+const SHEET_ID="1nCbxveYlBZZkeW_DB4D8zdnx37B9S6CRqDBsrS320Tg";
+const SHEET_RANGE="Chaines!A2:C";
+const SCOPES="https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/spreadsheets.readonly";
+const CATS=["Actualité","Sciences","Économie","Pensée","Culture","Tech","Transport & ingénierie"];
+const CACHE_MS=3600*1000, PER_CHANNEL=8, MIN_SEC=240;
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d){try{const v=localStorage.getItem("kiosque:"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("kiosque:"+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem("kiosque:"+k)}catch(e){}}};
+
+// Nettoie les données de l'ancienne version (clé API, liste locale).
+["key","channels"].forEach(store.del);
+
+let token=store.get("token",null);
+let channels=[];
+let videos=[];
+let seen=new Set(store.get("seen",[]));
+let cat=store.get("cat","Tout");
+let tokenClient=null, pending=null;
+
+$("#editList").href="https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/edit";
+
+function status(msg,err){const s=$("#status");s.textContent=msg||"";s.classList.toggle("err",!!err)}
+function parseDur(iso){const m=/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso||"")||[];return(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0)}
+function fmtDur(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0")}
+function ago(d){const s=(Date.now()-new Date(d))/1000;if(s<3600)return"il y a "+Math.max(1,Math.round(s/60))+" min";if(s<86400)return"il y a "+Math.round(s/3600)+" h";const j=Math.round(s/86400);if(j<30)return"il y a "+j+" j";return new Date(d).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"})}
+const tokenOk=()=>token&&token.exp>Date.now()+60000;
+
+function initAuth(){
+  if(tokenClient||!window.google?.accounts?.oauth2)return!!tokenClient;
+  tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:r=>{
+    if(r.error){pending?.reject(new Error(r.error));pending=null;return}
+    token={v:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};store.set("token",token);
+    pending?.resolve();pending=null;
+  },error_callback:e=>{pending?.reject(new Error(e.type||"popup"));pending=null}});
+  return true;
+}
+function login(){
+  if(!initAuth()){status("Le service de connexion Google ne s'est pas chargé. Recharge la page.",true);return}
+  new Promise((resolve,reject)=>{pending={resolve,reject};tokenClient.requestAccessToken({prompt:token?"":"consent"})})
+    .then(()=>load(true)).catch(e=>{status("Connexion annulée ("+e.message+").",true);render()});
+}
+
+async function gapi(url){
+  const r=await fetch(url,{headers:{Authorization:"Bearer "+token.v}});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){token=null;store.del("token");const e=new Error("Session expirée");e.auth=true;throw e}
+  if(!r.ok){const e=new Error(j.error?.message||("Erreur "+r.status));e.reason=j.error?.errors?.[0]?.reason||j.error?.status;throw e}
+  return j;
+}
+const yt=(path,params)=>gapi("https://www.googleapis.com/youtube/v3/"+path+"?"+new URLSearchParams(params));
+
+async function readSheet(){
+  const j=await gapi("https://sheets.googleapis.com/v4/spreadsheets/"+SHEET_ID+"/values/"+encodeURIComponent(SHEET_RANGE));
+  const rows=(j.values||[]).filter(r=>(r[2]||"").trim());
+  const handles=store.get("handles",{});
+  const out=[];
+  for(const[name="",rub="",ref=""]of rows){
+    let id=ref.trim();
+    if(!id.startsWith("UC")){
+      const h=id.startsWith("@")?id:"@"+id;
+      if(!handles[h]){try{const c=await yt("channels",{part:"id",forHandle:h});handles[h]=c.items?.[0]?.id||""}catch(e){if(e.auth)throw e;handles[h]=""}}
+      id=handles[h];
+    }
+    if(id)out.push({id,name:name.trim()||ref,cat:CATS.includes(rub.trim())?rub.trim():"Autre"});
+  }
+  store.set("handles",handles);
+  return out;
+}
+
+async function load(force){
+  if(!tokenOk()){render();return}
+  const cached=store.get("cache",null);
+  if(!force&&cached&&Date.now()-cached.t<CACHE_MS){channels=cached.c;videos=cached.v;status("Mis à jour "+ago(cached.t)+".");render();return}
+  status("Chargement…");
+  try{
+    channels=await readSheet();
+    if(!channels.length){videos=[];status("Ta feuille ne contient aucune chaîne. Ajoute-les avec « Modifier ma liste ».");render();return}
+    const items=[];let fails=0;
+    await Promise.all(channels.map(async c=>{
+      try{
+        const j=await yt("playlistItems",{part:"snippet,contentDetails",playlistId:"UU"+c.id.slice(2),maxResults:PER_CHANNEL});
+        for(const it of j.items||[])items.push({id:it.contentDetails.videoId,title:it.snippet.title,date:it.contentDetails.videoPublishedAt||it.snippet.publishedAt,ch:c.id,thumb:it.snippet.thumbnails?.medium?.url||""});
+      }catch(e){if(e.auth||e.reason==="quotaExceeded")throw e;fails++}
+    }));
+    const info={};
+    for(let i=0;i<items.length;i+=50){
+      const j=await yt("videos",{part:"contentDetails,snippet",id:items.slice(i,i+50).map(v=>v.id).join(",")});
+      for(const v of j.items||[])info[v.id]={sec:parseDur(v.contentDetails.duration),live:v.snippet.liveBroadcastContent};
+    }
+    videos=items.filter(v=>info[v.id]&&info[v.id].live==="none").map(v=>({...v,sec:info[v.id].sec}));
+    store.set("cache",{t:Date.now(),c:channels,v:videos});
+    status(videos.length+" vidéos de "+channels.length+" chaînes"+(fails?" ("+fails+" chaîne(s) introuvable(s))":"")+".");
+  }catch(e){
+    if(e.auth)status("Ta session Google a expiré. Reconnecte-toi.",true);
+    else if(e.reason==="quotaExceeded")status("Quota YouTube du jour dépassé, réessaie demain.",true);
+    else if(/PERMISSION_DENIED|403/.test(e.reason||e.message))status("Accès refusé : connecte-toi avec le compte Google propriétaire de la feuille.",true);
+    else status("Erreur : "+e.message,true);
+  }
+  render();
+}
+
+function render(){
+  const logged=tokenOk();
+  $("#who").textContent=logged?"Connecté avec Google.":"Non connecté.";
+  $("#logout").hidden=!logged;
+  const cats=["Tout",...CATS,...(channels.some(c=>c.cat==="Autre")?["Autre"]:[])];
+  $("#cats").innerHTML=cats.map(c=>`<button class="chip" aria-pressed="${c===cat}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
+  const g=$("#grid");
+  if(!logged){g.innerHTML=`<div class="empty">Connecte-toi pour charger ta liste privée et les dernières vidéos.<br><button class="btn" data-login="1">Se connecter avec Google</button></div>`;return}
+  const byId=Object.fromEntries(channels.map(c=>[c.id,c]));
+  const q=$("#q").value.trim().toLowerCase(),days=+$("#period").value,unseen=$("#unseen").checked,short=$("#short").checked;
+  const list=videos.filter(v=>byId[v.ch])
+    .filter(v=>cat==="Tout"||byId[v.ch].cat===cat)
+    .filter(v=>short||v.sec>=MIN_SEC)
+    .filter(v=>!days||Date.now()-new Date(v.date)<days*86400000)
+    .filter(v=>!unseen||!seen.has(v.id))
+    .filter(v=>!q||(v.title+" "+byId[v.ch].name).toLowerCase().includes(q))
+    .sort((a,b)=>new Date(b.date)-new Date(a.date));
+  if(!list.length){g.innerHTML=`<div class="empty">${videos.length?"Aucune vidéo pour ces filtres.":"Rien à afficher pour l'instant."}</div>`;return}
+  g.innerHTML=list.map(v=>{const c=byId[v.ch],url="https://www.youtube.com/watch?v="+encodeURIComponent(v.id),s=seen.has(v.id);return`<article class="card${s?" seen":""}">
+    <a class="thumb" href="${url}" target="_blank" rel="noopener" data-open="${esc(v.id)}">${v.thumb?`<img src="${esc(v.thumb)}" alt="" loading="lazy">`:""}<span class="cat">${esc(c.cat)}</span><span class="dur">${fmtDur(v.sec)}</span></a>
+    <h3><a href="${url}" target="_blank" rel="noopener" data-open="${esc(v.id)}">${esc(v.title)}</a></h3>
+    <div class="meta"><span>${esc(c.name)} · ${esc(ago(v.date))}</span><button data-seen="${esc(v.id)}">${s?"Non vue":"Vue"}</button></div></article>`}).join("");
+}
+
+function toggleSeen(id,val){val??=!seen.has(id);val?seen.add(id):seen.delete(id);store.set("seen",[...seen].slice(-3000));render()}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-cat],[data-seen],[data-open],[data-login]");if(!t)return;
+  if(t.dataset.login)login();
+  else if(t.dataset.cat){cat=t.dataset.cat;store.set("cat",cat);render()}
+  else if(t.dataset.seen)toggleSeen(t.dataset.seen);
+  else if(t.dataset.open)setTimeout(()=>toggleSeen(t.dataset.open,true),300);
+});
+["#q","#period","#unseen","#short"].forEach(s=>$(s).addEventListener("input",render));
+$("#refresh").addEventListener("click",()=>tokenOk()?load(true):login());
+$("#logout").addEventListener("click",()=>{if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token.v,()=>{});token=null;["token","cache","handles"].forEach(store.del);channels=[];videos=[];status("");render()});
+
+render();load(false);
+}
+</script>
+</body>
+</html>
