@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ciné du soir</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+/* VOICE: complice, rapide, on décide ensemble sans débattre une heure
+   IDEA: le guichet d'un petit cinéma de quartier — une affiche mise en avant, le reste du programme en dessous
+   COLOUR and TYPE: nuit bleue du Kiosque, lumière ambre de salle, rose signal ; Hanken Grotesk */
+:root{color-scheme:dark;--bg:#0b1e33;--bg2:#12304d;--line:#22476b;--ink:#f4f8fc;--mute:#9fb6cc;--amber:#ffc46b;--pink:#ff5c8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--amber)}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+header.band{padding-bottom:10px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 6px}
+h2{font-weight:500;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:26px 0 12px}
+.sub{color:var(--mute);margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+.lbl{color:var(--mute);font-size:15px;margin-right:4px}
+.chip{font:inherit;font-size:15px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--amber);color:#0b1e33;border-color:var(--amber);font-weight:500}
+.chip:disabled{opacity:.55;cursor:default}
+.chip:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+input,select{font:inherit;font-size:16px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+input[type=search]{flex:1 1 200px}
+label.tg{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:15px;cursor:pointer}
+label.tg input{min-height:auto;width:18px;height:18px;accent-color:var(--pink)}
+.btn{font:inherit;font-size:15px;font-weight:500;border:0;border-radius:10px;padding:10px 18px;min-height:44px;cursor:pointer;background:var(--pink);color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn.big{font-size:17px;padding:12px 22px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.status{color:var(--mute);font-size:14px;margin-top:10px;min-height:22px}
+.status.err{color:var(--pink)}
+.pick{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:22px;background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:6px}
+.pick img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:var(--line);display:block}
+.pick h3{font-size:clamp(24px,3.4vw,34px);font-weight:500;line-height:1.15;margin:0 0 4px}
+.pick .facts{color:var(--mute);margin:0 0 10px}
+.pick p.syn{margin:10px 0 14px;max-width:62ch}
+.why{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.why li{font-size:14px;border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.why li.good{border-color:var(--amber);color:var(--amber)}
+.why li.warn{border-color:var(--pink);color:var(--pink)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+@media(max-width:560px){.pick{grid-template-columns:1fr}.pick img{max-width:220px}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:22px 16px}
+.card{display:flex;flex-direction:column;gap:6px;cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:0}
+.card .poster{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:var(--bg2)}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.score{position:absolute;left:6px;top:6px;background:var(--amber);color:#0b1e33;font-size:13px;font-weight:700;padding:1px 7px;border-radius:5px}
+.both{position:absolute;right:6px;top:6px;background:var(--pink);color:#fff;font-size:12px;font-weight:500;padding:1px 7px;border-radius:5px}
+.card h4{font-size:15px;line-height:1.3;margin:0;font-weight:500}
+.card .m{color:var(--mute);font-size:13px}
+.empty{grid-column:1/-1;border:1px dashed var(--line);border-radius:14px;padding:36px 24px;color:var(--mute);text-align:center}
+.empty .btn{margin-top:14px}
+.manage{margin-top:16px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px}
+.addrow{display:flex;flex-wrap:wrap;gap:8px}.addrow input{flex:1 1 200px}
+.small{font-size:14px;color:var(--mute);margin:10px 0 0}
+.mstatus{color:var(--mute);font-size:14px;min-height:22px;margin:8px 0 0}.mstatus.err{color:var(--pink)}
+footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--mute);font-size:14px;margin-top:30px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+footer button{font:inherit;font-size:14px;background:none;border:0;color:var(--amber);cursor:pointer;padding:0;text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){.card img{transition:transform .25s ease}.card:hover img{transform:scale(1.03)}.pick{animation:in .35s ease}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Ciné du soir</h1>
+      <p class="sub">Un film pour ce soir, choisi dans vos envies SensCritique, sans ceux que l'un de vous a déjà vus.</p>
+    </div>
+    <button class="btn ghost" id="manageBtn" aria-expanded="false" aria-controls="manage">Gérer les personnes</button>
+  </div>
+  <section id="manage" class="manage" hidden aria-label="Gérer les personnes">
+    <form class="addrow" id="addForm">
+      <input id="newName" placeholder="Prénom" aria-label="Prénom" autocomplete="off">
+      <input id="newPseudo" placeholder="Pseudo ou lien du profil SensCritique" aria-label="Pseudo SensCritique" autocomplete="off">
+      <label class="tg"><input type="checkbox" id="newScout"> Éclaireur</label>
+      <button class="btn" type="submit">Ajouter</button>
+    </form>
+    <div class="mstatus" id="mstatus" aria-live="polite"></div>
+    <p class="small">Les personnes sont enregistrées dans ta feuille Google privée. <a id="editList" href="#" target="_blank" rel="noopener">Ouvrir la feuille</a> pour renommer ou retirer quelqu'un.</p>
+  </section>
+  <div class="bar" id="people" role="group" aria-label="Avec qui ce soir"></div>
+  <div class="tools" id="tools" hidden>
+    <select id="dur" aria-label="Durée maximale">
+      <option value="0">Toutes durées</option>
+      <option value="100">1 h 40 max</option>
+      <option value="120">2 h max</option>
+      <option value="150">2 h 30 max</option>
+    </select>
+    <select id="genre" aria-label="Genre"></select>
+    <input type="search" id="q" placeholder="Chercher un titre, un réalisateur" aria-label="Recherche">
+    <label class="tg" id="commonWrap"><input type="checkbox" id="common"> Envies communes seulement</label>
+    <label class="tg" id="scoutsWrap"><input type="checkbox" id="scouts" checked> Avis des éclaireurs</label>
+    <label class="tg" id="favsWrap"><input type="checkbox" id="favs"> Ajouter leurs coups de cœur</label>
+    <button class="btn ghost" id="refresh">Actualiser</button>
+  </div>
+  <div class="status" id="status" aria-live="polite"></div>
+</div></header>
+
+<main class="band" style="padding-top:4px"><div class="wrap">
+  <div id="pickZone"></div>
+  <h2 id="listTitle" hidden></h2>
+  <div class="grid" id="grid"></div>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  <span id="who">Non connecté.</span>
+  <span>Les pseudos viennent de ta feuille Google privée ; ils ne sont pas écrits dans cette page.</span>
+  <button id="logout" hidden>Se déconnecter</button>
+</div></footer>
+
+<script>
+{
+// Identifiants publics par nature : ils ne donnent accès à rien sans ta connexion Google.
+const CLIENT_ID="218891156186-39ktfljibrhsi3c3pnlep3irq8t3nqc7.apps.googleusercontent.com";
+const SHEET_ID="1oFspY577-0e0pWSp-r-Hg2qYQcX1lDAyJqSQv7vE3lU";
+const SCOPES="https://www.googleapis.com/auth/spreadsheets";
+const CACHE_MS=6*3600*1000, SKIP_MS=7*86400000;
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d){try{const v=localStorage.getItem("cine:"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("cine:"+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem("cine:"+k)}catch(e){}}};
+const fr1=n=>n==null?"":n.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1});
+const hm=m=>m?Math.floor(m/60)+" h "+String(m%60).padStart(2,"0"):"";
+
+let token=store.get("token",null), tokenClient=null, pending=null;
+let people=[], scouts=[], relay=""; // depuis la feuille (scouts = éclaireurs)
+let sel=new Set(store.get("sel",[])); // noms choisis en plus de moi
+let data={};                        // pseudo -> profil calculé
+let ranked=[], pickId=null;
+let skip=store.get("skip",{});      // id -> date « pas ce soir »
+
+$("#editList").href="https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/edit";
+function status(msg,err){const s=$("#status");s.textContent=msg||"";s.classList.toggle("err",!!err)}
+function mstatus(msg,err){const s=$("#mstatus");s.textContent=msg||"";s.classList.toggle("err",!!err)}
+const tokenOk=()=>token&&token.exp>Date.now()+60000;
+
+// ---------- Connexion Google (même principe que le Kiosque) ----------
+function initAuth(){
+  if(tokenClient||!window.google?.accounts?.oauth2)return!!tokenClient;
+  tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:r=>{
+    if(r.error){pending?.reject(new Error(r.error));pending=null;return}
+    token={v:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};store.set("token",token);
+    pending?.resolve();pending=null;
+  },error_callback:e=>{pending?.reject(new Error(e.type||"popup"));pending=null}});
+  return true;
+}
+function login(){
+  if(!initAuth()){status("Le service de connexion Google ne s'est pas chargé. Recharge la page.",true);return}
+  new Promise((resolve,reject)=>{pending={resolve,reject};tokenClient.requestAccessToken({prompt:token?"":"consent"})})
+    .then(()=>start()).catch(e=>{status("Connexion annulée ("+e.message+").",true);render()});
+}
+async function gapi(url,method,body){
+  const opt={method:method||"GET",headers:{Authorization:"Bearer "+token.v}};
+  if(body){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body)}
+  const r=await fetch(url,opt);const j=await r.json().catch(()=>({}));
+  if(r.status===401){token=null;store.del("token");const e=new Error("Session expirée");e.auth=true;throw e}
+  if(!r.ok){const e=new Error(j.error?.message||("Erreur "+r.status));e.reason=j.error?.status;throw e}
+  return j;
+}
+const SHEETS="https://sheets.googleapis.com/v4/spreadsheets/"+SHEET_ID;
+
+async function readSheet(){
+  const j=await gapi(SHEETS+"/values:batchGet?ranges="+encodeURIComponent("Personnes!A2:D")+"&ranges="+encodeURIComponent("Config!B1"));
+  const [p,c]=j.valueRanges;
+  const all=(p.values||[]).map(([name="",pseudo="",me="",sc=""])=>({name:name.trim()||pseudo.trim(),pseudo:pseudo.trim(),me:!!me.trim(),scout:!me.trim()&&!!sc.trim()})).filter(x=>x.pseudo);
+  people=all.filter(x=>!x.scout);scouts=all.filter(x=>x.scout);
+  if(people.length&&!people.some(x=>x.me))people[0].me=true;
+  relay=((c.values||[])[0]||[])[0]?.trim()||"";
+  for(const n of [...sel])if(!people.some(x=>x.name===n&&!x.me))sel.delete(n);
+}
+
+// ---------- Données SensCritique via le relais ----------
+async function fetchUser(pseudo,force){
+  const key="sc:"+pseudo.toLowerCase(), hit=store.get(key,null);
+  if(!force&&hit&&Date.now()-hit.t<CACHE_MS)return hit.d;
+  const r=await fetch(relay+"?u="+encodeURIComponent(pseudo)+(force?"&fresh=1":""));
+  const j=await r.json().catch(()=>null);
+  if(!j)throw new Error("le relais ne répond pas correctement");
+  if(!j.ok)throw new Error(j.error);
+  store.set(key,{t:Date.now(),d:j.data});
+  return j.data;
+}
+function profile(d){
+  const seen=new Map(d.done.map(([id,r])=>[id,r]));
+  const rated=d.done.filter(x=>x[1]!=null);
+  const mean=rated.length?rated.reduce((s,x)=>s+x[1],0)/rated.length:6.5;
+  const acc={};
+  for(const [,r,gs] of rated)for(const g of gs){(acc[g]??={s:0,n:0});acc[g].s+=r;acc[g].n++}
+  const genre={};
+  for(const g in acc){const {s,n}=acc[g];genre[g]={d:(s/n-mean)*n/(n+3),n,avg:s/n}}
+  return {seen,mean,genre,wish:new Map(d.wish.map(f=>[f.id,f])),fav:new Map((d.fav||[]).map(f=>[f.id,f])),count:d.wish.length};
+}
+
+// ---------- Classement ----------
+function participants(){return people.filter(p=>p.me||sel.has(p.name))}
+function activeScouts(){return $("#scouts").checked?scouts.filter(e=>data[e.pseudo]):[]}
+function needed(){return [...participants(),...($("#scouts").checked?scouts:[])]}
+function score(f,P){
+  const wanters=P.filter(p=>data[p.pseudo].wish.has(f.id));
+  let s=34*wanters.length/P.length+(P.length>1&&wanters.length===P.length?10:0);
+  const conf=Math.min(1,(f.n||0)/40);
+  if(f.r)s+=(f.r-5.5)*7*(0.5+0.5*conf);
+  const why=[];
+  if(!wanters.length)why.push({t:"Coup de cœur d'un éclaireur, hors de vos envies",c:"good"});
+  else if(P.length>1)why.push(wanters.length===P.length?{t:"Dans les envies de "+(P.length===2?"vous deux":"vous tous"),c:"good"}:{t:"Envie de "+wanters.map(p=>p.name).join(", ")});
+  if(f.r)why.push({t:"SensCritique "+fr1(f.r)+(f.n?" ("+f.n.toLocaleString("fr-FR")+" notes)":"")});
+  for(const p of P){
+    const gp=data[p.pseudo].genre;const vals=(f.g||[]).map(g=>[g,gp[g]]).filter(x=>x[1]&&x[1].n>=3);
+    if(!vals.length)continue;
+    const aff=vals.reduce((a,[,v])=>a+v.d,0)/vals.length;s+=aff*9;
+    const best=vals.reduce((a,b)=>b[1].d>a[1].d?b:a),worst=vals.reduce((a,b)=>b[1].d<a[1].d?b:a);
+    if(best[1].d>0.35)why.push({t:p.name+" aime le genre "+best[0].toLowerCase()+" ("+fr1(best[1].avg)+" en moyenne)",c:"good"});
+    if(worst[1].d<-0.6)why.push({t:p.name+" note bas le genre "+worst[0].toLowerCase(),c:"warn"});
+  }
+  // éclaireurs : leur note compte par rapport à leur propre moyenne
+  let fans=0;
+  for(const e of activeScouts()){
+    const d=data[e.pseudo],r=d.seen.get(f.id);if(r==null)continue;
+    s+=(r-d.mean)*4;
+    if(r>=8){fans++;why.push({t:e.name+" a mis "+r+"/10",c:"good"})}
+    else if(r<=5)why.push({t:e.name+" a mis "+r+"/10",c:"warn"});
+    else why.push({t:e.name+" a mis "+r+"/10"});
+  }
+  return {s,why,wanters,fans};
+}
+function rank(){
+  const P=participants();
+  if(!P.length||P.some(p=>!data[p.pseudo])){ranked=[];return}
+  const pool=new Map();
+  if($("#favs").checked)for(const e of activeScouts())for(const [id,f] of data[e.pseudo].fav)pool.set(id,f);
+  for(const p of P)for(const [id,f] of data[p.pseudo].wish)pool.set(id,f);
+  const now=Date.now();
+  const dur=+$("#dur").value,g=$("#genre").value,q=$("#q").value.trim().toLowerCase(),common=$("#common").checked&&P.length>1;
+  const all=[];
+  for(const f of pool.values()){
+    if(P.some(p=>data[p.pseudo].seen.has(f.id)))continue;
+    all.push({f,...score(f,P)});
+  }
+  // liste des genres disponibles, pour le menu
+  const gs=[...new Set(all.flatMap(x=>x.f.g||[]))].sort((a,b)=>a.localeCompare(b,"fr"));
+  const cur=$("#genre").value;
+  $("#genre").innerHTML=`<option value="">Tous les genres</option>`+gs.map(x=>`<option${x===cur?" selected":""}>${esc(x)}</option>`).join("");
+  ranked=all.filter(x=>!(skip[x.f.id]&&now-skip[x.f.id]<SKIP_MS))
+    .filter(x=>!dur||!x.f.d||x.f.d<=dur)
+    .filter(x=>!g||(x.f.g||[]).includes(g))
+    .filter(x=>!common||x.wanters.length===P.length)
+    .filter(x=>!q||(x.f.t+" "+x.f.ot+" "+(x.f.by||[]).join(" ")).toLowerCase().includes(q))
+    .sort((a,b)=>b.s-a.s);
+}
+function draw(){
+  // tirage pondéré parmi les 12 meilleurs : varié, mais jamais n'importe quoi
+  const top=ranked.slice(0,12);if(!top.length){pickId=null;return}
+  const min=top[top.length-1].s-1, w=top.map(x=>(x.s-min)**2), tot=w.reduce((a,b)=>a+b,0);
+  let r=Math.random()*tot,i=0;while(i<top.length-1&&(r-=w[i])>0)i++;
+  if(top.length>1&&top[i].f.id===pickId)i=(i+1)%top.length;
+  pickId=top[i].f.id;
+}
+
+// ---------- Affichage ----------
+function render(){
+  const logged=tokenOk();
+  $("#who").textContent=logged?"Connecté avec Google.":"Non connecté.";
+  $("#logout").hidden=!logged;
+  const me=people.find(p=>p.me);
+  $("#people").innerHTML=logged&&people.length?`<span class="lbl">Ce soir :</span>`+people.map(p=>p.me?`<button class="chip" aria-pressed="true" disabled title="Toujours inclus">${esc(p.name)}</button>`:`<button class="chip" aria-pressed="${sel.has(p.name)}" data-person="${esc(p.name)}">${esc(p.name)}</button>`).join(""):"";
+  const P=participants();
+  $("#commonWrap").hidden=P.length<2;
+  $("#scoutsWrap").hidden=$("#favsWrap").hidden=!scouts.length;
+  $("#favs").disabled=!$("#scouts").checked;
+  const z=$("#pickZone"),g=$("#grid"),lt=$("#listTitle");
+  if(!logged){$("#tools").hidden=true;lt.hidden=true;z.innerHTML="";g.innerHTML=`<div class="empty">Connecte-toi avec le compte Google propriétaire de la feuille pour charger les pseudos.<br><button class="btn" data-login="1">Se connecter avec Google</button></div>`;return}
+  if(!relay){$("#tools").hidden=true;lt.hidden=true;z.innerHTML="";g.innerHTML=`<div class="empty">Il manque l'adresse du relais SensCritique dans l'onglet Config (cellule B1) de <a href="https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit" target="_blank" rel="noopener">ta feuille</a>.<br>Colle-la puis <button class="btn" data-reload="1">Recharger</button></div>`;return}
+  if(!people.length){$("#tools").hidden=true;g.innerHTML=`<div class="empty">Aucun pseudo dans l'onglet Personnes. Ajoute-toi avec « Gérer les personnes ».</div>`;return}
+  if(P.some(p=>!data[p.pseudo])){$("#tools").hidden=true;z.innerHTML="";lt.hidden=true;g.innerHTML="";return}
+  $("#tools").hidden=false;
+  const pick=ranked.find(x=>x.f.id===pickId);
+  z.innerHTML=pick?pickCard(pick,P):(ranked.length?`<div class="acts"><button class="btn big" data-draw="1">Choisis pour ${P.length>1?"nous":"moi"}</button></div>`:"");
+  lt.hidden=!ranked.length;
+  lt.textContent=ranked.length+" film"+(ranked.length>1?"s":"")+" possible"+(ranked.length>1?"s":"")+", du plus adapté au moins adapté";
+  g.innerHTML=ranked.length?ranked.slice(0,120).map(x=>{const f=x.f,both=P.length>1&&x.wanters.length===P.length;return`<button class="card" data-show="${f.id}" aria-label="${esc(f.t)}">
+    <div class="poster">${f.img?`<img src="${esc(f.img)}" alt="" loading="lazy">`:""}${f.r?`<span class="score">${fr1(f.r)}</span>`:""}${both?`<span class="both">Commun</span>`:x.wanters.length?"":`<span class="both">Éclaireur</span>`}</div>
+    <h4>${esc(f.t)}</h4><span class="m">${[f.y,hm(f.d),(f.g||[])[0]].filter(Boolean).map(esc).join(" · ")}</span></button>`}).join(""):`<div class="empty">Aucun film ne passe ces filtres.${Object.keys(skip).length?` <br><button class="btn ghost" data-unskip="1">Remettre les films écartés</button>`:""}</div>`;
+}
+function pickCard(x,P){
+  const f=x.f;
+  return`<article class="pick" aria-label="Proposition pour ce soir">
+    ${f.img?`<img src="${esc(f.img)}" alt="Affiche de ${esc(f.t)}">`:"<div></div>"}
+    <div>
+      <h3>${esc(f.t)}</h3>
+      <p class="facts">${[f.ot&&f.ot!==f.t?f.ot:"",f.y,hm(f.d),(f.by||[]).join(", "),(f.c||[]).join(", ")].filter(Boolean).map(esc).join(" · ")}</p>
+      <ul class="why">${x.why.map(w=>`<li class="${w.c||""}">${esc(w.t)}</li>`).join("")}${(f.g||[]).map(g=>`<li>${esc(g)}</li>`).join("")}</ul>
+      ${f.s?`<p class="syn">${esc(f.s)}</p>`:""}
+      <div class="acts">
+        <button class="btn" data-draw="1">Un autre</button>
+        <button class="btn ghost" data-skip="${f.id}">Pas ce soir</button>
+        ${f.url?`<a class="btn ghost" href="${esc(f.url)}" target="_blank" rel="noopener">Voir sur SensCritique</a>`:""}
+      </div>
+    </div></article>`;
+}
+
+// ---------- Chargement ----------
+async function loadData(force){
+  const P=participants();const miss=needed().filter(p=>force||!data[p.pseudo]);
+  if(miss.length){
+    status("Lecture de SensCritique pour "+miss.map(p=>p.name).join(", ")+"…");render();
+    const errs=[];
+    await Promise.all(miss.map(async p=>{try{data[p.pseudo]=profile(await fetchUser(p.pseudo,force))}catch(e){errs.push(p.name+" : "+e.message)}}));
+    if(errs.length){
+      for(const p of P)if(!data[p.pseudo])sel.delete(p.name);
+      status("Impossible de lire "+errs.join(" ; ")+". Vérifie le pseudo et que le profil est public.",true);
+    }else status("");
+  }
+  rank();if(pickId&&!ranked.some(x=>x.f.id===pickId))pickId=null;
+  if(!$("#status").classList.contains("err")){
+    const P2=participants(),E=activeScouts();
+    status(P2.map(p=>p.name+" : "+data[p.pseudo]?.count+" envies, "+data[p.pseudo]?.seen.size+" vus").join(" · ")+(E.length?" · Éclaireurs : "+E.map(e=>e.name+" ("+data[e.pseudo].seen.size+" vus)").join(", "):""));
+  }
+  render();
+}
+async function start(force){
+  if(!tokenOk()){render();return}
+  status("Lecture de ta feuille…");
+  try{await readSheet()}catch(e){
+    if(e.auth)status("Ta session Google a expiré. Reconnecte-toi.",true);
+    else if(/PERMISSION|403|404/.test(e.reason||e.message))status("Accès refusé : connecte-toi avec le compte Google qui possède la feuille « Ciné du soir ».",true);
+    else status("Erreur : "+e.message,true);
+    render();return;
+  }
+  if(!relay||!people.length){status("");render();return}
+  await loadData(force);
+}
+
+async function addPerson(name,input){
+  let pseudo=input.trim();const m=/senscritique\.com\/([^/?#\s]+)/i.exec(pseudo);if(m)pseudo=m[1];
+  try{pseudo=decodeURIComponent(pseudo)}catch(e){}
+  pseudo=pseudo.replace(/^@/,"");
+  if(!/^[\p{L}\p{N}_.\-]{1,40}$/u.test(pseudo))throw new Error("pseudo invalide");
+  if(scouts.some(p=>p.pseudo.toLowerCase()===pseudo.toLowerCase()))throw new Error("ce pseudo est déjà dans la liste");
+  if(people.some(p=>p.pseudo.toLowerCase()===pseudo.toLowerCase()))throw new Error("ce pseudo est déjà dans la liste");
+  if(!relay)throw new Error("il manque d'abord l'adresse du relais dans la feuille");
+  const d=await fetchUser(pseudo,true);
+  name=name.trim()||pseudo;
+  const scout=$("#newScout").checked;
+  await gapi(SHEETS+"/values/"+encodeURIComponent("Personnes!A:D")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS","POST",{values:[[name,pseudo,"",scout?"x":""]]});
+  data[pseudo]=profile(d);
+  return name+" ajouté·e"+(scout?" comme éclaireur":"")+" ("+d.wish.length+" envies, "+d.done.length+" films vus).";
+}
+
+// ---------- Événements ----------
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-login],[data-reload],[data-person],[data-draw],[data-skip],[data-show],[data-unskip]");if(!t)return;
+  if(t.dataset.login)login();
+  else if(t.dataset.reload)start();
+  else if(t.dataset.person){const n=t.dataset.person;sel.has(n)?sel.delete(n):sel.add(n);store.set("sel",[...sel]);pickId=null;loadData(false)}
+  else if(t.dataset.draw){draw();render();$("#pickZone").scrollIntoView({behavior:"smooth",block:"nearest"})}
+  else if(t.dataset.skip){skip[t.dataset.skip]=Date.now();store.set("skip",skip);rank();draw();render()}
+  else if(t.dataset.unskip){skip={};store.set("skip",skip);rank();render()}
+  else if(t.dataset.show){pickId=+t.dataset.show;render();window.scrollTo({top:$("#pickZone").getBoundingClientRect().top+scrollY-20,behavior:"smooth"})}
+});
+["#scouts","#favs"].forEach(s=>{const v=store.get("opt"+s,null);if(v!=null)$(s).checked=v});
+["#dur","#genre","#q","#common","#scouts","#favs"].forEach(s=>$(s).addEventListener("input",async()=>{
+  if(s==="#scouts"||s==="#favs"){store.set("opt"+s,$(s).checked);if($("#scouts").checked&&scouts.some(e=>!data[e.pseudo])){await loadData(false);return}}
+  rank();if(pickId&&!ranked.some(x=>x.f.id===pickId))pickId=null;render()}));
+$("#refresh").addEventListener("click",()=>tokenOk()?start(true):login());
+$("#manageBtn").addEventListener("click",()=>{
+  if(!tokenOk()){login();return}
+  const p=$("#manage"),open=p.hidden;p.hidden=!open;$("#manageBtn").setAttribute("aria-expanded",String(open));
+  if(open){mstatus("");$("#newName").focus()}
+});
+$("#addForm").addEventListener("submit",async e=>{
+  e.preventDefault();const n=$("#newName").value,ps=$("#newPseudo").value;if(!ps.trim())return;
+  try{mstatus("Vérification sur SensCritique…");const msg=await addPerson(n,ps);await readSheet();$("#newName").value="";$("#newPseudo").value="";mstatus(msg);render()}
+  catch(err){mstatus("Impossible : "+err.message+".",true)}
+});
+$("#logout").addEventListener("click",()=>{if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token.v,()=>{});token=null;Object.keys(localStorage).filter(k=>k.startsWith("cine:")).forEach(k=>localStorage.removeItem(k));people=[];data={};ranked=[];pickId=null;status("");render()});
+
+render();start(false);
+}
+</script>
+</body>
+</html>
