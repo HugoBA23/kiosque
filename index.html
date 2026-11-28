@@ -53,6 +53,20 @@ label.tg input{min-height:auto;width:18px;height:18px;accent-color:var(--pink)}
 footer{background:var(--bg2);border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
 footer button{font:inherit;font-size:14px;background:none;border:0;color:var(--sky);cursor:pointer;padding:0;text-decoration:underline}
+.manage{margin-top:18px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px}
+.addrow{display:flex;flex-wrap:wrap;gap:8px}.addrow input{flex:1 1 240px}
+.mstatus{color:var(--mute);font-size:14px;min-height:22px;margin:8px 0}
+.mstatus.err{color:var(--pink)}
+.chlist{columns:2 320px;column-gap:28px}
+.chgroup{break-inside:avoid;margin-bottom:14px}
+.chgroup h3{font-size:14px;font-weight:500;color:var(--sky);margin:0 0 4px}
+.chrow{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.chrow span{flex:1;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chrow select{min-height:34px;padding:4px 8px;font-size:14px;max-width:46%}
+.del{font:inherit;font-size:14px;background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;min-width:34px;min-height:34px;cursor:pointer;white-space:nowrap}
+.del:hover{color:var(--pink);border-color:var(--pink)}
+.del.confirm{background:var(--pink);border-color:var(--pink);color:#fff;padding:0 10px}
+.small{font-size:14px;color:var(--mute);margin:10px 0 0}
 @media(prefers-reduced-motion:no-preference){.thumb img{transition:transform .25s ease}.thumb:hover img{transform:scale(1.03)}}
 </style>
 </head>
@@ -63,8 +77,18 @@ footer button{font:inherit;font-size:14px;background:none;border:0;color:var(--s
       <h1>Kiosque vidéo</h1>
       <p class="sub">Les dernières vidéos de tes chaînes choisies. Pas d'algorithme, pas de Shorts.</p>
     </div>
-    <a class="btn ghost" id="editList" href="#" target="_blank" rel="noopener">Modifier ma liste</a>
+    <button class="btn ghost" id="manageBtn" aria-expanded="false" aria-controls="manage">Gérer mes chaînes</button>
   </div>
+  <section id="manage" class="manage" hidden aria-label="Gérer mes chaînes">
+    <form class="addrow" id="addForm">
+      <input id="newHandle" placeholder="@nomdelachaine ou lien de la chaîne" aria-label="Chaîne à ajouter" autocomplete="off">
+      <select id="newCat" aria-label="Rubrique de la chaîne à ajouter"></select>
+      <button class="btn" type="submit">Ajouter</button>
+    </form>
+    <div class="mstatus" id="mstatus" aria-live="polite"></div>
+    <div id="chlist" class="chlist"></div>
+    <p class="small">Les changements sont enregistrés dans ta feuille Google. <a id="editList" href="#" target="_blank" rel="noopener">Ouvrir la feuille</a></p>
+  </section>
   <div class="bar" id="cats" role="group" aria-label="Rubriques"></div>
   <div class="tools">
     <input type="search" id="q" placeholder="Chercher un titre ou une chaîne" aria-label="Recherche">
@@ -96,7 +120,8 @@ footer button{font:inherit;font-size:14px;background:none;border:0;color:var(--s
 const CLIENT_ID="218891156186-39ktfljibrhsi3c3pnlep3irq8t3nqc7.apps.googleusercontent.com";
 const SHEET_ID="1nCbxveYlBZZkeW_DB4D8zdnx37B9S6CRqDBsrS320Tg";
 const SHEET_RANGE="Chaines!A2:C";
-const SCOPES="https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/spreadsheets.readonly";
+const SHEET_GID=0;
+const SCOPES="https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/spreadsheets";
 const CATS=["Actualité","Sciences","Économie","Pensée","Culture","Tech","Transport & ingénierie"];
 const CACHE_MS=3600*1000, PER_CHANNEL=8, MIN_SEC=240;
 
@@ -105,10 +130,12 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const store={get(k,d){try{const v=localStorage.getItem("kiosque:"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("kiosque:"+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem("kiosque:"+k)}catch(e){}}};
 
 // Nettoie les données de l'ancienne version (clé API, liste locale).
-["key","channels"].forEach(store.del);
+// "token" : jeton de l'ancienne version, en lecture seule.
+["key","channels","token"].forEach(store.del);
 
-let token=store.get("token",null);
+let token=store.get("token2",null);
 let channels=[];
+let rows=[];
 let videos=[];
 let seen=new Set(store.get("seen",[]));
 let cat=store.get("cat","Tout");
@@ -126,7 +153,7 @@ function initAuth(){
   if(tokenClient||!window.google?.accounts?.oauth2)return!!tokenClient;
   tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:r=>{
     if(r.error){pending?.reject(new Error(r.error));pending=null;return}
-    token={v:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};store.set("token",token);
+    token={v:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};store.set("token2",token);
     pending?.resolve();pending=null;
   },error_callback:e=>{pending?.reject(new Error(e.type||"popup"));pending=null}});
   return true;
@@ -137,41 +164,93 @@ function login(){
     .then(()=>load(true)).catch(e=>{status("Connexion annulée ("+e.message+").",true);render()});
 }
 
-async function gapi(url){
-  const r=await fetch(url,{headers:{Authorization:"Bearer "+token.v}});
+async function gapi(url,method,body){
+  const opt={method:method||"GET",headers:{Authorization:"Bearer "+token.v}};
+  if(body){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body)}
+  const r=await fetch(url,opt);
   const j=await r.json().catch(()=>({}));
-  if(r.status===401){token=null;store.del("token");const e=new Error("Session expirée");e.auth=true;throw e}
+  if(r.status===401){token=null;store.del("token2");const e=new Error("Session expirée");e.auth=true;throw e}
   if(!r.ok){const e=new Error(j.error?.message||("Erreur "+r.status));e.reason=j.error?.errors?.[0]?.reason||j.error?.status;throw e}
   return j;
 }
 const yt=(path,params)=>gapi("https://www.googleapis.com/youtube/v3/"+path+"?"+new URLSearchParams(params));
+const SHEETS="https://sheets.googleapis.com/v4/spreadsheets/"+SHEET_ID;
 
+// Lit la feuille. rows garde chaque ligne avec son numéro, pour la gestion.
 async function readSheet(){
-  const j=await gapi("https://sheets.googleapis.com/v4/spreadsheets/"+SHEET_ID+"/values/"+encodeURIComponent(SHEET_RANGE));
-  const rows=(j.values||[]).filter(r=>(r[2]||"").trim());
+  const j=await gapi(SHEETS+"/values/"+encodeURIComponent(SHEET_RANGE));
   const handles=store.get("handles",{});
-  const out=[];
-  for(const[name="",rub="",ref=""]of rows){
+  rows=[];
+  const vals=j.values||[];
+  for(let i=0;i<vals.length;i++){
+    const[name="",rub="",ref=""]=vals[i];
+    if(!ref.trim())continue;
     let id=ref.trim();
     if(!id.startsWith("UC")){
       const h=id.startsWith("@")?id:"@"+id;
-      if(!handles[h]){try{const c=await yt("channels",{part:"id",forHandle:h});handles[h]=c.items?.[0]?.id||""}catch(e){if(e.auth)throw e;handles[h]=""}}
+      if(!(h in handles)){try{const c=await yt("channels",{part:"id",forHandle:h});handles[h]=c.items?.[0]?.id||""}catch(e){if(e.auth)throw e;handles[h]=""}}
       id=handles[h];
     }
-    if(id)out.push({id,name:name.trim()||ref,cat:CATS.includes(rub.trim())?rub.trim():"Autre"});
+    rows.push({row:i+2,ref:ref.trim(),id,name:name.trim()||ref.trim(),cat:CATS.includes(rub.trim())?rub.trim():"Autre"});
   }
   store.set("handles",handles);
-  return out;
+  return rows.filter(r=>r.id);
+}
+
+// Retrouve le numéro de ligne actuel d'une chaîne, au cas où la feuille a changé entre-temps.
+async function currentRow(ref){
+  const j=await gapi(SHEETS+"/values/"+encodeURIComponent("Chaines!C2:C"));
+  const i=(j.values||[]).findIndex(r=>(r[0]||"").trim()===ref);
+  if(i<0)throw new Error("cette chaîne n'est plus dans la feuille");
+  return i+2;
+}
+
+function parseInput(s){
+  s=s.trim();
+  const m=/youtube\.com\/(?:channel\/(UC[\w-]{22})|(@[\w.\-]+))/i.exec(s);
+  if(m)return m[1]||m[2];
+  if(/^UC[\w-]{22}$/.test(s))return s;
+  return s?(s.startsWith("@")?s:"@"+s):"";
+}
+
+async function addChannel(input,rub){
+  const ref=parseInput(input);
+  if(!ref)return;
+  const c=await yt("channels",{part:"snippet",...(ref.startsWith("UC")?{id:ref}:{forHandle:ref})});
+  const it=c.items?.[0];
+  if(!it)throw new Error("chaîne introuvable : "+ref);
+  if(rows.some(r=>r.id===it.id))throw new Error("« "+it.snippet.title+" » est déjà dans ta liste");
+  await gapi(SHEETS+"/values/"+encodeURIComponent("Chaines!A:C")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS","POST",{values:[[it.snippet.title,rub,it.id]]});
+  return it.snippet.title;
+}
+async function deleteChannel(ref){
+  const row=await currentRow(ref);
+  await gapi(SHEETS+":batchUpdate","POST",{requests:[{deleteDimension:{range:{sheetId:SHEET_GID,dimension:"ROWS",startIndex:row-1,endIndex:row}}}]});
+}
+async function setCategory(ref,rub){
+  const row=await currentRow(ref);
+  await gapi(SHEETS+"/values/"+encodeURIComponent("Chaines!B"+row)+"?valueInputOption=RAW","PUT",{values:[[rub]]});
+}
+
+function mstatus(msg,err){const s=$("#mstatus");s.textContent=msg||"";s.classList.toggle("err",!!err)}
+function renderManage(){
+  $("#newCat").innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join("");
+  const groups=[...CATS,"Autre"].map(cn=>[cn,rows.filter(r=>r.cat===cn)]).filter(g=>g[1].length);
+  $("#chlist").innerHTML=groups.length?groups.map(([cn,list])=>`<div class="chgroup"><h3>${esc(cn)} (${list.length})</h3>${list.map(r=>`<div class="chrow"><span title="${esc(r.ref)}">${esc(r.name)}${r.id?"":" (introuvable)"}</span><select data-cat-of="${esc(r.ref)}" aria-label="Rubrique de ${esc(r.name)}">${CATS.map(c=>`<option${c===r.cat?" selected":""}>${esc(c)}</option>`).join("")}</select><button class="del" data-del="${esc(r.ref)}" aria-label="Retirer ${esc(r.name)}">×</button></div>`).join("")}</div>`).join(""):`<p class="small">Aucune chaîne pour l'instant.</p>`;
+}
+async function manageOp(fn,okMsg){
+  try{mstatus("Enregistrement…");const r=await fn();await load(true);renderManage();mstatus(typeof okMsg==="function"?okMsg(r):okMsg)}
+  catch(e){if(e.auth){mstatus("Ta session a expiré. Reconnecte-toi.",true);render()}else mstatus("Impossible : "+e.message+".",true)}
 }
 
 async function load(force){
   if(!tokenOk()){render();return}
   const cached=store.get("cache",null);
-  if(!force&&cached&&Date.now()-cached.t<CACHE_MS){channels=cached.c;videos=cached.v;status("Mis à jour "+ago(cached.t)+".");render();return}
+  if(!force&&cached&&Date.now()-cached.t<CACHE_MS){channels=cached.c;rows=cached.r||[];videos=cached.v;status("Mis à jour "+ago(cached.t)+".");render();return}
   status("Chargement…");
   try{
     channels=await readSheet();
-    if(!channels.length){videos=[];status("Ta feuille ne contient aucune chaîne. Ajoute-les avec « Modifier ma liste ».");render();return}
+    if(!channels.length){videos=[];status("Ta feuille ne contient aucune chaîne. Ajoute-les avec « Gérer mes chaînes ».");render();return}
     const items=[];let fails=0;
     await Promise.all(channels.map(async c=>{
       try{
@@ -185,7 +264,7 @@ async function load(force){
       for(const v of j.items||[])info[v.id]={sec:parseDur(v.contentDetails.duration),live:v.snippet.liveBroadcastContent};
     }
     videos=items.filter(v=>info[v.id]&&info[v.id].live==="none").map(v=>({...v,sec:info[v.id].sec}));
-    store.set("cache",{t:Date.now(),c:channels,v:videos});
+    store.set("cache",{t:Date.now(),c:channels,r:rows,v:videos});
     status(videos.length+" vidéos de "+channels.length+" chaînes"+(fails?" ("+fails+" chaîne(s) introuvable(s))":"")+".");
   }catch(e){
     if(e.auth)status("Ta session Google a expiré. Reconnecte-toi.",true);
@@ -231,7 +310,29 @@ document.addEventListener("click",e=>{
 });
 ["#q","#period","#unseen","#short"].forEach(s=>$(s).addEventListener("input",render));
 $("#refresh").addEventListener("click",()=>tokenOk()?load(true):login());
-$("#logout").addEventListener("click",()=>{if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token.v,()=>{});token=null;["token","cache","handles"].forEach(store.del);channels=[];videos=[];status("");render()});
+$("#manageBtn").addEventListener("click",()=>{
+  if(!tokenOk()){login();return}
+  const p=$("#manage"),open=p.hidden;p.hidden=!open;$("#manageBtn").setAttribute("aria-expanded",String(open));
+  if(open){renderManage();mstatus("");$("#newHandle").focus()}
+});
+$("#addForm").addEventListener("submit",e=>{
+  e.preventDefault();const v=$("#newHandle").value;if(!v.trim())return;
+  manageOp(()=>addChannel(v,$("#newCat").value),name=>{$("#newHandle").value="";return"« "+name+" » ajoutée."});
+});
+$("#chlist").addEventListener("change",e=>{
+  const s=e.target.closest("[data-cat-of]");if(!s)return;
+  manageOp(()=>setCategory(s.dataset.catOf,s.value),"Rubrique modifiée.");
+});
+$("#chlist").addEventListener("click",e=>{
+  const b=e.target.closest("[data-del]");if(!b)return;
+  if(!b.classList.contains("confirm")){
+    document.querySelectorAll(".del.confirm").forEach(x=>{x.classList.remove("confirm");x.textContent="×"});
+    b.classList.add("confirm");b.textContent="Retirer ?";return;
+  }
+  const r=rows.find(x=>x.ref===b.dataset.del);b.disabled=true;
+  manageOp(()=>deleteChannel(b.dataset.del),"« "+(r?r.name:b.dataset.del)+" » retirée.");
+});
+$("#logout").addEventListener("click",()=>{if(token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token.v,()=>{});token=null;["token2","cache","handles"].forEach(store.del);channels=[];rows=[];videos=[];status("");$("#manage").hidden=true;$("#manageBtn").setAttribute("aria-expanded","false");render()});
 
 render();load(false);
 }
