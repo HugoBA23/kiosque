@@ -135,7 +135,7 @@ const fr1=n=>n==null?"":n.toLocaleString("fr-FR",{minimumFractionDigits:1,maximu
 const hm=m=>m?Math.floor(m/60)+" h "+String(m%60).padStart(2,"0"):"";
 
 let token=store.get("token",null), tokenClient=null, pending=null;
-let people=[], scouts=[], relay=""; // depuis la feuille (scouts = éclaireurs)
+let people=[], scouts=[], relay="", sheetErr=false; // depuis la feuille (scouts = éclaireurs)
 let sel=new Set(store.get("sel",[])); // noms choisis en plus de moi
 let data={};                        // pseudo -> profil calculé
 let ranked=[], pickId=null;
@@ -156,9 +156,9 @@ function initAuth(){
   },error_callback:e=>{pending?.reject(new Error(e.type||"popup"));pending=null}});
   return true;
 }
-function login(){
+function login(prompt){
   if(!initAuth()){status("Le service de connexion Google ne s'est pas chargé. Recharge la page.",true);return}
-  new Promise((resolve,reject)=>{pending={resolve,reject};tokenClient.requestAccessToken({prompt:token?"":"consent"})})
+  new Promise((resolve,reject)=>{pending={resolve,reject};tokenClient.requestAccessToken({prompt:prompt||(token?"":"consent")})})
     .then(()=>start()).catch(e=>{status("Connexion annulée ("+e.message+").",true);render()});
 }
 async function gapi(url,method,body){
@@ -281,6 +281,7 @@ function render(){
   $("#favs").disabled=!$("#scouts").checked;
   const z=$("#pickZone"),g=$("#grid"),lt=$("#listTitle");
   if(!logged){$("#tools").hidden=true;lt.hidden=true;z.innerHTML="";g.innerHTML=`<div class="empty">Connecte-toi avec le compte Google propriétaire de la feuille pour charger les pseudos.<br><button class="btn" data-login="1">Se connecter avec Google</button></div>`;return}
+  if(sheetErr){$("#tools").hidden=true;lt.hidden=true;z.innerHTML="";g.innerHTML=`<div class="empty">Ce compte Google n'a pas accès à la feuille « Ciné du soir ».<br><button class="btn" data-relogin="1">Changer de compte Google</button></div>`;return}
   if(!relay){$("#tools").hidden=true;lt.hidden=true;z.innerHTML="";g.innerHTML=`<div class="empty">Il manque l'adresse du relais SensCritique dans l'onglet Config (cellule B1) de <a href="https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit" target="_blank" rel="noopener">ta feuille</a>.<br>Colle-la puis <button class="btn" data-reload="1">Recharger</button></div>`;return}
   if(!people.length){$("#tools").hidden=true;g.innerHTML=`<div class="empty">Aucun pseudo dans l'onglet Personnes. Ajoute-toi avec « Gérer les personnes ».</div>`;return}
   if(P.some(p=>!data[p.pseudo])){$("#tools").hidden=true;z.innerHTML="";lt.hidden=true;g.innerHTML="";return}
@@ -332,7 +333,8 @@ async function loadData(force){
 async function start(force){
   if(!tokenOk()){render();return}
   status("Lecture de ta feuille…");
-  try{await readSheet()}catch(e){
+  try{await readSheet();sheetErr=false}catch(e){
+    sheetErr=!e.auth;
     if(e.auth)status("Ta session Google a expiré. Reconnecte-toi.",true);
     else if(/PERMISSION|403|404/.test(e.reason||e.message))status("Accès refusé : connecte-toi avec le compte Google qui possède la feuille « Ciné du soir ».",true);
     else status("Erreur : "+e.message,true);
@@ -360,8 +362,9 @@ async function addPerson(name,input){
 
 // ---------- Événements ----------
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-login],[data-reload],[data-person],[data-draw],[data-skip],[data-show],[data-unskip]");if(!t)return;
+  const t=e.target.closest("[data-login],[data-relogin],[data-reload],[data-person],[data-draw],[data-skip],[data-show],[data-unskip]");if(!t)return;
   if(t.dataset.login)login();
+  else if(t.dataset.relogin){token=null;store.del("token");Object.keys(localStorage).filter(k=>k.startsWith("cine:sc:")).forEach(k=>localStorage.removeItem(k));login("select_account consent")}
   else if(t.dataset.reload)start();
   else if(t.dataset.person){const n=t.dataset.person;sel.has(n)?sel.delete(n):sel.add(n);store.set("sel",[...sel]);pickId=null;loadData(false)}
   else if(t.dataset.draw){draw();render();$("#pickZone").scrollIntoView({behavior:"smooth",block:"nearest"})}
